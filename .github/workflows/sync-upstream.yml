@@ -107,7 +107,7 @@ jobs:
         if: steps.check.outputs.skip == 'false'
         uses: emscripten-core/setup-emsdk@v16
         with:
-          version: 6.0.5
+          version: 7.0.5
 
       - name: Build 7zz.wasm
         if: steps.check.outputs.skip == 'false'

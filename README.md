@@ -72,7 +72,7 @@ See `demo/` for a working page (`node demo/server.mjs` then open http://localhos
 
 ## Build from source
 
-Requires the Emscripten SDK (emsdk, pinned in CI to 6.0.5 — see `build/emsdk-version`).
+Requires the Emscripten SDK (emsdk, pinned in CI to 7.0.5 — see `build/emsdk-version`).
 
 ```bash
 git clone https://github.com/mcmilk/7-Zip-zstd   # or any tag
