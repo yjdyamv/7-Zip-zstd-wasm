@@ -81,7 +81,7 @@ source ~/emsdk/emsdk_env.sh
 node test/test-wasm.js out
 ```
 
-Build details: `ST_MODE` off (native MT build), `-pthread -sUSE_PTHREADS=1`, wasm exceptions enabled, 8 MB stack, memory grows from 128 MB. No upstream source patches are needed. Two build-level adapters live in `build/patches/`:
+Build details: `ST_MODE` off (native MT build), `-pthread -sUSE_PTHREADS=1`, wasm exceptions enabled, 8 MB stack, memory grows from 128 MB. New upstream releases need no source patches since PR #598; legacy patches are applied automatically only for source versions <= `26.05 ZS v1.5.7 R1` (tag `v26.05-v1.5.7-R1`). Two build-level adapters live in `build/patches/`:
 
 - `-DACCESSPERMS=0777` — glibc macro missing in emscripten's musl
 - `sysinfo_shim.c` — emscripten libc lacks `sysinfo()` (reports 4 GB RAM)

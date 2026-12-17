@@ -60,33 +60,47 @@ SHIM_SRC="$SCRIPT_DIR/patches/sysinfo_shim.c"
 API_SRC="$SCRIPT_DIR/../src/7zz-api.js"
 
 echo "== building $BUNDLE (wasm, multi-threaded) from $SRC"
-# Apply the FLZMA2 thread-count clamp (0004). Patches 0001-0003 are
-# single-threaded-build adapters and are intentionally not applied here.
-FLZMA2_PATCH="$SCRIPT_DIR/patches/0004-flzma2-clamp-threads.patch"
-if (cd "$SRC" && git apply --check "$FLZMA2_PATCH" >/dev/null 2>&1); then
-  (cd "$SRC" && git apply "$FLZMA2_PATCH")
-  echo "== applied: $FLZMA2_PATCH"
-elif (cd "$SRC" && git apply --reverse --check "$FLZMA2_PATCH" >/dev/null 2>&1); then
-  echo "== already applied: $FLZMA2_PATCH"
+
+# Legacy patches are only for the last upstream tag before PR #598
+# (commit fcd0522): v26.05-v1.5.7-R1 = "26.05 ZS v1.5.7 R1".
+# Compare the full version string so a later revision on the same 7-Zip line
+# (e.g. v26.05-v1.5.7-R2) is treated as newer and skips the patches.
+LEGACY_PATCH_MAX_VERSION="26.05 ZS v1.5.7 R1"
+VERSION_HEADER="$SRC/C/7zVersion.h"
+[ -f "$VERSION_HEADER" ] || { echo "== ERROR: missing $VERSION_HEADER" >&2; exit 1; }
+SRC_VERSION="$(sed -n 's/^#[[:space:]]*define[[:space:]]*MY_VERSION_NUMBERS[[:space:]]*"\(.*\)".*/\1/p' "$VERSION_HEADER" | head -n 1)"
+[ -n "$SRC_VERSION" ] || { echo "== ERROR: could not parse version from $VERSION_HEADER" >&2; exit 1; }
+
+if [ "$(printf '%s\n%s\n' "$LEGACY_PATCH_MAX_VERSION" "$SRC_VERSION" | LC_ALL=C sort -V | tail -n 1)" = "$LEGACY_PATCH_MAX_VERSION" ]; then
+  APPLY_LEGACY_PATCHES=1
 else
-  echo "== ERROR: cannot apply $FLZMA2_PATCH (source changed?)" >&2
-  exit 1
+  APPLY_LEGACY_PATCHES=0
 fi
-# Apply the FLZMA2 dictionary-size clamp (0007). On 32-bit wasm, Fast LZMA2
-# caps the dictionary at FL2_DICTSIZE_MAX (128 MiB), but the wrapper bumps
-# reduceSize by one to avoid an extra buffer shift, so streams >= 128 MiB make
-# dictSize one byte too large and FL2 rejects it with E_INVALIDARG. Clamp to
-# the library maximum so big-dict + big-file combinations work.
-FLZMA2_DICT_PATCH="$SCRIPT_DIR/patches/0007-flzma2-dictsize-max.patch"
-if (cd "$SRC" && git apply --check "$FLZMA2_DICT_PATCH" >/dev/null 2>&1); then
-  (cd "$SRC" && git apply "$FLZMA2_DICT_PATCH")
-  echo "== applied: $FLZMA2_DICT_PATCH"
-elif (cd "$SRC" && git apply --reverse --check "$FLZMA2_DICT_PATCH" >/dev/null 2>&1); then
-  echo "== already applied: $FLZMA2_DICT_PATCH"
+echo "== upstream version: $SRC_VERSION (legacy patches: $APPLY_LEGACY_PATCHES)"
+
+apply_legacy_patch() {
+  patch="$1"
+  if (cd "$SRC" && git apply --check "$patch" >/dev/null 2>&1); then
+    (cd "$SRC" && git apply "$patch")
+    echo "== applied: $patch"
+  elif (cd "$SRC" && git apply --reverse --check "$patch" >/dev/null 2>&1); then
+    echo "== already applied: $patch"
+  else
+    echo "== ERROR: cannot apply $patch (source changed?)" >&2
+    exit 1
+  fi
+}
+
+if [ "$APPLY_LEGACY_PATCHES" -eq 1 ]; then
+  # FLZMA2 thread-count clamp (0004). Patches 0001-0003 are single-threaded-build
+  # adapters and are intentionally not applied here.
+  apply_legacy_patch "$SCRIPT_DIR/patches/0004-flzma2-clamp-threads.patch"
+  # FLZMA2 dictionary-size clamp (0007).
+  apply_legacy_patch "$SCRIPT_DIR/patches/0007-flzma2-dictsize-max.patch"
 else
-  echo "== ERROR: cannot apply $FLZMA2_DICT_PATCH (source changed?)" >&2
-  exit 1
+  echo "== skipping legacy FLZMA2 patches (upstream version > \"$LEGACY_PATCH_MAX_VERSION\")"
 fi
+
 cd "$SRC/$BUNDLE_DIR"
 rm -rf _o
 mkdir -p _o
